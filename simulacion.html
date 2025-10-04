@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asteroid Impact Visualizer — Mitigación Real</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;background:#020416;color:#dfefff;}
+.topbar{position:fixed;top:0;left:0;right:0;height:74px;display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:linear-gradient(180deg,rgba(5,12,30,0.92),rgba(3,6,12,0.85));border-bottom:1px solid rgba(255,255,255,0.04);z-index:200;}
+.brand-text h1{font-size:1.05rem;color:#bfe8ff}
+.brand-text p{font-size:0.78rem;color:#9ebed6;margin-top:2px}
+.menu-wrap{display:flex;align-items:center;gap:12px}
+.hamburger{font-size:22px;width:46px;height:46px;border-radius:10px;border:none;background:linear-gradient(180deg,#072a5a,#033663);color:#dff6ff;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+nav.nav{display:flex;gap:12px;align-items:center}
+nav.nav a{text-decoration:none;color:#dfefff;padding:8px 12px;border-radius:8px;font-weight:600;font-size:0.93rem;transition:all .18s ease;}
+nav.nav a:hover, nav.nav a.active{background:rgba(11,80,150,0.12);color:#bfe8ff;transform:translateY(-2px)}
+@media(max-width:900px){nav.nav{position:absolute;top:74px;right:18px;flex-direction:column;width:220px;background:linear-gradient(180deg,#02132b,#001528);padding:10px;border-radius:10px;display:none} nav.nav.show{display:flex}}
+.small-hero{margin-top:90px;padding:22px 28px;background:radial-gradient(circle at 20% 10%,rgba(159,230,255,0.06),transparent 10%),linear-gradient(180deg,#07122a,#081b34);border-radius:12px;margin-left:8%;margin-right:8%;}
+.small-hero h2{color:#9fe6ff;margin-bottom:6px}
+.small-hero p{color:#cfeeff;opacity:0.95}
+.content-grid{display:grid;grid-template-columns:1fr 420px;gap:22px;align-items:start;max-width:1200px;margin:26px auto;padding:6px 20px 80px;}
+@media(max-width:980px){.content-grid{grid-template-columns:1fr;padding:6px 16px 80px}}
+.card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:12px;padding:18px;border:1px solid rgba(90,160,240,0.06);box-shadow:0 8px 30px rgba(0,60,120,0.06);}
+.card h2{color:#9fe6ff;margin-bottom:8px}
+.results{margin-top:12px}
+.result-row{display:flex;gap:12px;flex-wrap:wrap}
+.result-card{flex:1 1 220px;background:rgba(255,255,255,0.02);padding:12px;border-radius:10px}
+.small-muted{font-size:0.9rem;color:#9fbfdf;margin-top:8px}
+.coords{font-family:monospace;font-size:0.9rem;color:#cfeeff}
+.btn{display:inline-block;padding:10px 14px;border-radius:8px;border:none;cursor:pointer;font-weight:700;background:linear-gradient(90deg,#00b7ff,#1e90ff);color:#001528;transition:transform .12s ease;margin-top:6px}
+.btn:hover{transform:translateY(-3px)}
+.threebox{height:500px;border-radius:12px;display:flex;flex-direction:column;overflow:hidden;position:relative}
+#map{flex:1;width:100%;border-radius:10px;overflow:hidden;position:relative; z-index:1;}
+canvas#craterCanvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10;}
+.param-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.param-card{background:linear-gradient(145deg,#0b2a5c,#033563);padding:12px 14px;border-radius:10px;display:flex;flex-direction:column;align-items:center;box-shadow:0 6px 16px rgba(0,90,180,0.2);transition: transform .2s, box-shadow .2s;}
+.param-card:hover{transform:translateY(-3px);box-shadow:0 10px 25px rgba(0,120,220,0.3);}
+.param-card label{font-weight:600;margin-bottom:6px;color:#bfe8ff;}
+.param-card input[type=range]{width:100%;cursor:pointer;accent-color:#00b7ff;}
+.param-card span{margin-top:4px;font-weight:700;color:#00b7ff;font-family:monospace;}
+</style>
+</head>
+<body>
+<header class="topbar" role="banner">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" fill="none" width="36" height="36">
+        <defs>
+          <radialGradient id="g" cx="30%" cy="25%">
+            <stop offset="0%" stop-color="#9fe6ff"/>
+            <stop offset="60%" stop-color="#0a5fb0"/>
+            <stop offset="100%" stop-color="#001a3a"/>
+          </radialGradient>
+        </defs>
+        <rect width="64" height="64" rx="12" fill="url(#g)"/>
+        <circle cx="22" cy="28" r="6" fill="#fff" opacity="0.12"/>
+        <path d="M40 18c6 6 6 16 0 22" stroke="#fff" stroke-opacity="0.12" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>Asteroid Impact Visualizer</h1>
+      <p class="subtitle">Prototype</p>
+    </div>
+  </div>
+
+  <div class="menu-wrap">
+    <button class="hamburger" id="hamburger" aria-label="Abrir menú" aria-expanded="false" aria-controls="primary-nav">☰</button>
+    <nav id="navMenu" class="nav" role="navigation" aria-label="Navegación principal">
+      <a href="index.html">Inicio</a>
+      <a href="simulacion.html">Simulación</a>
+      <a href="soluciones.html">Soluciones</a>
+      <a href="datos.html">Datos</a>
+    </nav>
+  </div>
+</header>
+
+<section class="small-hero">
+  <h2>🚀 Simulación de Impacto y Mitigación</h2>
+  <p>Selecciona coordenadas, superficie, ajusta parámetros, calcula impacto y prueba mitigación.</p>
+</section>
+
+<main class="content-grid">
+  <div class="card">
+    <h2>⚙ Parámetros</h2>
+    <form id="impactForm" onsubmit="return false;" class="param-grid">
+      <div class="param-card">
+        <label>Diámetro (m)</label>
+        <input type="range" id="diameter" min="10" max="300" value="50">
+        <span id="diameterVal">50</span>
+      </div>
+      <div class="param-card">
+        <label>Densidad (kg/m³)</label>
+        <input type="range" id="density" min="1000" max="8000" step="100" value="3000">
+        <span id="densityVal">3000</span>
+      </div>
+      <div class="param-card">
+        <label>Velocidad (m/s)</label>
+        <input type="range" id="velocity" min="5000" max="25000" step="100" value="17000">
+        <span id="velocityVal">17000</span>
+      </div>
+      <div class="param-card">
+        <label>Ángulo (°)</label>
+        <input type="range" id="angle" min="10" max="90" value="45">
+        <span id="angleVal">45</span>
+      </div>
+      <div class="param-card" style="grid-column:span 2">
+        <label>Superficie</label>
+        <select id="surface">
+          <option value="land">🌍 Tierra</option>
+          <option value="ocean">🌊 Océano</option>
+        </select>
+      </div>
+      <div style="grid-column:span 2; text-align:center">
+        <button class="btn" id="calcImpactBtn">🔴 Calcular Impacto</button>
+        <button class="btn" id="mitigateImpactBtn">🟢 Mitigar Impacto</button>
+      </div>
+    </form>
+    <div id="impactResults" class="results" style="margin-top:12px;">
+      <div id="resultsContent" style="opacity:0;"></div>
+    </div>
+
+    <!-- 🔽 Nueva sección con la info -->
+    <div id="challengeInfo" class="card" style="margin-top:20px;">
+      <h2>🌌 Meteor Madness Challenge — Información clave</h2>
+      <p><strong>Descripción:</strong> Diseñar soluciones que permitan simular y visualizar impactos de meteoros/asteroides usando datos reales y proponer estrategias de mitigación.</p>
+      <p><strong>Objetivos:</strong></p>
+      <ul>
+        <li>Simular trayectorias e impactos realistas.</li>
+        <li>Integrar datos de fuentes oficiales (NASA, CNEOS, USGS).</li>
+        <li>Proponer medidas de reducción de daños.</li>
+        <li>Mostrar resultados de forma clara y educativa.</li>
+      </ul>
+      <p><strong>Fuentes sugeridas:</strong></p>
+      <ul>
+        <li><a href="https://cneos.jpl.nasa.gov" target="_blank">NASA CNEOS</a></li>
+        <li><a href="https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html" target="_blank">JPL Small-Body Database</a></li>
+        <li>USGS (mapas, catálogos de cráteres)</li>
+      </ul>
+      <p><strong>Criterios de evaluación:</strong> precisión, usabilidad, innovación en mitigación, claridad visual y educativa.</p>
+    </div>
+  </div>
+
+  <div class="card threebox">
+    <h2>🌍 Mapa y Cráter</h2>
+    <div id="map"></div>
+    <canvas id="craterCanvas"></canvas>
+    <div class="small-muted" style="margin-top:6px;">Coordenadas: <span id="coords">—</span></div>
+  </div>
+</main>
+
+<footer class="footer">
+  <small>🚀 Datos simulados: NASA & USGS • Herramienta educativa</small>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Sliders
+['diameter','density','velocity','angle'].forEach(id=>{
+  const s=document.getElementById(id), v=document.getElementById(id+'Val');
+  s.addEventListener('input',()=>v.textContent=s.value);
+});
+
+// FORMULA IMPACTO
+function fmt(n,d=2){if(!isFinite(n))return '—';return Number(n).toLocaleString(undefined,{maximumFractionDigits:d});}
+function calcImpact({d,den,v,ang}){
+  const vol=(4/3)*Math.PI*Math.pow(d/2,3);
+  const m=den*vol;
+  const E=0.5*m*Math.pow(v,2);
+  const Mt=E/4.184e15;
+  const crater=1.8*Math.pow(m,1/3)*Math.pow(v,1/3)/100;
+  const mag=1.5+(Math.log10(Math.max(E,1))/1.5);
+  const rkm=Math.max(0.01,10*Math.pow(Math.max(Mt,1e-9),1/3));
+  return {vol,m,E,Mt,crater,mag,rkm};
+}
+
+// MAPA
+const map=L.map('map').setView([20,0],2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+let marker=L.marker([0,0],{draggable:true}).addTo(map);
+let pos=marker.getLatLng();
+const coordsEl=document.getElementById('coords');
+coordsEl.textContent=pos.lat.toFixed(4)+', '+pos.lng.toFixed(4);
+marker.on('drag',()=>{pos=marker.getLatLng(); coordsEl.textContent=pos.lat.toFixed(4)+', '+pos.lng.toFixed(4);});
+
+// CANVAS
+const canvas=document.getElementById('craterCanvas');
+const ctx=canvas.getContext('2d');
+function resizeCanvas(){canvas.width=canvas.offsetWidth; canvas.height=canvas.offsetHeight;}
+resizeCanvas(); window.addEventListener('resize',resizeCanvas);
+
+let craterData={x:0,y:0,radius:0,color:''};
+function drawCrater(latlng,radius,color){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const point=map.latLngToContainerPoint(latlng);
+  craterData={x:point.x,y:point.y,radius,color};
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.ellipse(point.x,point.y,radius*1.2,radius*0.6,0,0,2*Math.PI);
+  ctx.fill();
+}
+map.on('move',()=>{if(craterData.radius>0) drawCrater(pos,craterData.radius,craterData.color);});
+
+// BOTONES
+document.getElementById('calcImpactBtn').addEventListener('click',()=>{
+  const d=+document.getElementById('diameter').value;
+  const den=+document.getElementById('density').value;
+  const v=+document.getElementById('velocity').value;
+  const ang=+document.getElementById('angle').value;
+  const surf=document.getElementById('surface').value;
+  const o=calcImpact({d,den,v,ang});
+
+  // pasar radio de km a metros
+  const radiusMeters = o.rkm * 1000;
+  const craterRadius = radiusMeters / 100; // escala visual en canvas
+
+  drawCrater(pos, craterRadius,'rgba(255,0,0,0.4)');
+
+  document.getElementById('resultsContent').innerHTML=`<h3>📊 Resultados</h3>
+    <div class="result-row">
+      <div class="result-card"><strong>Masa</strong><div>${fmt(o.m,0)} kg</div></div>
+      <div class="result-card"><strong>Energía</strong><div>${fmt(o.E,0)} J</div><div>${fmt(o.Mt,3)} Mt TNT</div></div>
+      <div class="result-card"><strong>Cráter</strong><div>${fmt(o.crater,1)} m</div></div>
+      <div class="result-card"><strong>Magnitud sísmica</strong><div>${fmt(o.mag,2)} Mw</div></div>
+    </div>
+    <div style="margin-top:10px"><strong>Radio afectación:</strong> ${fmt(radiusMeters,0)} m</div>
+    <div style="margin-top:10px"><strong>Ubicación:</strong> ${pos.lat.toFixed(4)}, ${pos.lng.toFixed(4)} — ${surf==='ocean'?'🌊 Océano':'🌍 Tierra'}</div>`;
+  document.getElementById('resultsContent').style.opacity='1';
+});
+
+document.getElementById('mitigateImpactBtn').addEventListener('click',()=>{
+  const d=+document.getElementById('diameter').value;
+  const den=+document.getElementById('density').value;
+  const v=+document.getElementById('velocity').value;
+  const ang=+document.getElementById('angle').value;
+  const o=calcImpact({d,den,v,ang});
+
+  // pasar a metros y reducir a la mitad
+  const radiusMeters = o.rkm * 1000 * 0.5;
+  const craterRadius = radiusMeters / 100;
+
+  drawCrater(pos, craterRadius,'rgba(0,200,0,0.5)');
+  document.getElementById('resultsContent').innerHTML+=`<div style="margin-top:10px"><strong>🟢 Impacto mitigado:</strong> Radio afectado reducido a ${fmt(radiusMeters,0)} m</div>`;
+});
+</script>
+
+</body>
+</html>

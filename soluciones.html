@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Asteroid Impact Visualizer — Soluciones</title>
+  <style>
+    /* ===== RESET ===== */
+    * { box-sizing: border-box; margin:0; padding:0; }
+    html, body { height:100%; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background: linear-gradient(180deg,#020416 0%,#061233 60%,#00121a 100%); color:#dfefff; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; padding-bottom:60px; }
+
+    /* ===== TOPBAR ===== */
+    .topbar { position:fixed; top:0; left:0; right:0; height:74px; display:flex; align-items:center; justify-content:space-between; padding:12px 20px; background:linear-gradient(180deg, rgba(5,12,30,0.85), rgba(3,6,12,0.75)); border-bottom:1px solid rgba(255,255,255,0.04); z-index:200; backdrop-filter: blur(6px); }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:54px; height:54px; border-radius:10px; padding:8px; background:linear-gradient(135deg,#062b6f,#003a7a); display:flex; align-items:center; justify-content:center; box-shadow: 0 6px 18px rgba(0,80,170,0.12); flex: 0 0 54px; overflow: hidden; }
+    .brand-text h1 { font-size:1.05rem; color:#bfe8ff; letter-spacing:0.6px; margin:0; }
+    .brand-text p { font-size:0.78rem; color:#9ebed6; margin:2px 0 0; }
+    .menu-wrap { display:flex; align-items:center; gap:12px; }
+
+    /* HAMBURGER */
+    .hamburger {
+      font-size:22px;
+      width:46px;
+      height:46px;
+      border-radius:10px;
+      border:none;
+      background:linear-gradient(180deg,#072a5a,#033663);
+      color:#dff6ff;
+      cursor:pointer;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    /* NAV */
+    nav.nav { display:flex; gap:12px; align-items:center; }
+    nav.nav a { text-decoration:none; color:#dfefff; padding:8px 12px; border-radius:8px; font-weight:600; font-size:0.93rem; transition: all .18s ease; }
+    nav.nav a:hover { background: rgba(11,80,150,0.15); transform: translateY(-2px); color:#bfe8ff; }
+    nav.nav a.active { background: rgba(0,120,255,0.18); color:#bfe8ff; }
+
+    /* ===== HERO ===== */
+    main { max-width:1200px; margin:110px auto 40px; padding:0 20px; }
+    .hero { text-align:center; margin-bottom:40px; }
+    .hero h2 { font-size:1.7rem; margin-bottom:12px; color:#9fe6ff; }
+    .hero p { color:#cfeeff; margin-bottom:20px; line-height:1.5; }
+
+    /* ===== FLIP CARDS ===== */
+    .flip-cards { margin-top:20px; display:grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap:18px; }
+    .flip-card {
+      background: transparent;
+      width: 100%;
+      height: 220px;
+      perspective: 1000px;
+    }
+    .flip-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.6s;
+      transform-style: preserve-3d;
+    }
+    .flip-card:hover .flip-inner {
+      transform: rotateY(180deg);
+    }
+    .flip-front, .flip-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      border-radius: 12px;
+      padding: 18px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border:1px solid rgba(90,160,240,0.06);
+      box-shadow: 0 8px 30px rgba(0,60,120,0.06);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .flip-front h3 { color:#9fe6ff; margin-bottom:8px; }
+    .flip-front p { color:#cfeeff; }
+    .flip-back {
+      transform: rotateY(180deg);
+      background: linear-gradient(180deg,#032043,#00111f);
+      color: #dfefff;
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+
+    /* ===== FOOTER ===== */
+    .footer { position:fixed; left:0; right:0; bottom:0; padding:12px 20px; background:linear-gradient(180deg,#00111f,#000814); border-top:1px solid rgba(255,255,255,0.03); text-align:center; color:#9ebed6; font-size:13px; }
+
+    /* ===== RESPONSIVE MENU ===== */
+    @media (max-width: 900px) {
+      nav.nav { position: absolute; top:74px; right:18px; flex-direction:column; width:220px; background: linear-gradient(180deg,#02132b,#001528); padding:10px; border-radius:10px; box-shadow:0 10px 30px rgba(0,15,40,0.6); display:none; }
+      nav.nav.show { display:flex; }
+      nav.nav a { padding:10px; }
+    }
+
+    nav.nav { transition: opacity .18s ease, transform .18s ease; }
+  </style>
+</head>
+<body>
+<header class="topbar" role="banner">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" fill="none" width="36" height="36">
+        <defs>
+          <radialGradient id="g" cx="30%" cy="25%">
+            <stop offset="0%" stop-color="#9fe6ff"/>
+            <stop offset="60%" stop-color="#0a5fb0"/>
+            <stop offset="100%" stop-color="#001a3a"/>
+          </radialGradient>
+        </defs>
+        <rect width="64" height="64" rx="12" fill="url(#g)"/>
+        <circle cx="22" cy="28" r="6" fill="#fff" opacity="0.12"/>
+        <path d="M40 18c6 6 6 16 0 22" stroke="#fff" stroke-opacity="0.12" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>Asteroid Impact Visualizer</h1>
+      <p class="subtitle">Prototype</p>
+    </div>
+  </div>
+
+  <div class="menu-wrap">
+    <button class="hamburger" aria-label="Abrir menú" aria-expanded="false" aria-controls="primary-nav">☰</button>
+    <nav id="primary-nav" class="nav" role="navigation" aria-label="Navegación principal">
+      <a href="index.html">Inicio</a>
+      <a href="simulacion.html">Simulación</a>
+      <a href="soluciones.html" class="active">Soluciones</a>
+      <a href="datos.html">Datos</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h2>🛡️ Estrategias para Evitar Impactos</h2>
+    <p>Explora métodos que los científicos han propuesto para desviar asteroides peligrosos y proteger la Tierra.</p>
+  </section>
+
+  <!-- ===== 10 Flip Cards ===== -->
+  <section class="flip-cards">
+    <div class="flip-card"><div class="flip-inner">
+      <div class="flip-front"><h3>💥 Impacto Cinético</h3><p>Chocar una nave contra el asteroide.</p></div>
+      <div class="flip-back"><p>✅ Probado en misiones como DART.<br>⚠️ Requiere detección temprana.</p></div>
+    </div></div>
+
+    <div class="flip-card"><div class="flip-inner">
+      <div class="flip-front"><h3>🔧 Tractor Gravitacional</h3><p>Una nave altera la órbita del asteroide usando su gravedad.</p></div>
+      <div class="flip-back"><p>✅ Preciso y controlado.<br>⚠️ Necesita tiempo prolongado.</p></div>
+    </div></div>
+
+    <div class="flip-card"><div class="flip-inner">
+      <div class="flip-front"><h3>☢️ Detonaciones Nucleares</h3><p>Explosiones cercanas para cambiar trayectoria.</p></div>
+      <div class="flip-back"><p>✅ Potente para asteroides grandes.<br>⚠️ Riesgo de fragmentación.</p></div>
+    </div></div>
+
+    <div class="flip-card"><div class="flip-inner">
+      <div class="flip-front"><h3>🪞 Revestimiento Reflectante</h3><p>Cubrir el asteroide para desviar luz solar.</p></div>
+      <div class="flip-back"><p>✅ Usa energía solar.<br>⚠️ Requiere recubrimiento extenso.</p></div>
+    </div></div>
+
+    <div class="flip-card"><div class="flip-inner">
+      <div class="flip-front"><h3>⚡ Pulso de Rayos X</h3><p>Radiación concentrada para modificar la superficie.</p></div>
+      <div class="flip-back"><p>✅ Método innovador.<br>⚠️ Tecnología aún experimental.</p></div>
+    </div></div>
+
+    <div class="flip-card"><div class="flip-inner">
+      <div class="flip-front"><h3>🌌 Gravedad del Tractor</h3><p>Uso de múltiples naves para aumentar el efecto gravitacional.</p></div>
+      <div class="flip-back"><p>✅ Refuerza la desviación.<br>⚠️ Costoso en recursos.</p></div>
+    </div></div>
+
+    <div class="flip-card"><div class="flip-inner">
+      <div class="flip-front"><h3>🔥 Deflagración Nuclear</h3><p>Explosión superficial para empujar fragmentos.</p></div>
+      <div class="flip-back"><p>✅ Puede reducir masa del asteroide.<br>⚠️ Difícil de controlar.</p></div>
+    </div></div>
+
+    <div class="flip-card"><div class="flip-inner">
+      <div class="flip-front"><h3>☀️ Reflectores Solares</h3><p>Concentrar luz solar sobre el asteroide.</p></div>
+      <div class="flip-back"><p>✅ Fuente limpia y abundante.<br>⚠️ Necesita megasatélites.</p></div>
+    </div></div>
+
+    <div class="flip-card"><div class="flip-inner">
+      <div class="flip-front"><h3>💣 Desintegración Nuclear</h3><p>Explosión interna que rompe el asteroide.</p></div>
+      <div class="flip-back"><p>✅ Elimina la amenaza.<br>⚠️ Riesgo de múltiples fragmentos.</p></div>
+    </div></div>
+
+    <div class="flip-card"><div class="flip-inner">
+      <div class="flip-front"><h3>🔬 Haces de Iones</h3><p>Rayo de partículas para modificar su movimiento.</p></div>
+      <div class="flip-back"><p>✅ Preciso y ajustable.<br>⚠️ Requiere gran energía.</p></div>
+    </div></div>
+  </section>
+</main>
+
+<footer class="footer">
+  🚀 Datos: NASA &amp; USGS • Educativo
+</footer>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const btn = document.querySelector('.hamburger');
+    const nav = document.getElementById('primary-nav');
+    if (!btn || !nav) return;
+
+    btn.addEventListener('click', () => {
+      nav.classList.toggle('show');
+      const isOpen = nav.classList.contains('show');
+      btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
+    nav.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', () => {
+        if (window.innerWidth <= 900) {
+          nav.classList.remove('show');
+          btn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    });
+  });
+</script>
+</body>
+</html>
